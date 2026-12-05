@@ -7,7 +7,7 @@ import subprocess
 import os
 
 # ✅ JWT API URL (OB55)
-API_URL = "https://shawon-jwt-ob55.vercel.app/token"
+API_URL = "https://shawon-x-jwt.vercel.app/token"
 MAX_RETRIES = 2
 RETRY_DELAY = 60
 BATCH_SIZE = 30
