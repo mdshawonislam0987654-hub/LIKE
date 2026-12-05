@@ -7,7 +7,7 @@ import os
 
 # --- Settings ---
 # ✅ নতুন JWT API URL (OB55)
-API_URL = "https://shawon-jwt-ob55.vercel.app/token"
+API_URL = "https://shawon-x-jwt.vercel.app/token"
 # Number of retries
 MAX_RETRIES = 2 
 # Delay between retries (in seconds)
