@@ -1,4 +1,5 @@
 ```python
+from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify
@@ -41,7 +42,7 @@ def _read_valid_tokens(filepath: str) -> list:
         return []
 
 
-def _resolve_and_load() -> tuple[str, list]:
+def _resolve_and_load():
     for name in ("tokens.json", "token_bd.json", "token_ind.json", "token_br.json"):
         fp = os.path.join(_BASE_DIR, name)
         if os.path.exists(fp):
