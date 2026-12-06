@@ -1,3 +1,4 @@
+```python
 from collections import Counter
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify
@@ -26,35 +27,60 @@ _HTTP_SESSION = requests.Session()
 _LAST_BATCH: dict = {"at": None, "region": None, "total_tokens": 0, "results": {}}
 
 
-def load_tokens(server_name: str):
-    if server_name == "IND":
-        filename = "token_ind.json"
-    elif server_name in {"BR", "US", "SAC", "NA"}:
-        filename = "token_br.json"
-    else:
-        filename = "token_bd.json"
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-    if filename in _TOKEN_CACHE:
-        return _TOKEN_CACHE[filename]
+
+def _read_valid_tokens(filepath: str) -> list:
     try:
-        with open(filename, "r") as f:
-            tokens = json.load(f)
-        if isinstance(tokens, list) and tokens:
-            _TOKEN_CACHE[filename] = tokens
-        return tokens
-    except Exception as e:
-        app.logger.error(f"Error loading tokens for server {server_name}: {e}")
-        return None
-
-
-def _token_file_info(filename: str) -> dict:
-    try:
-        tokens = load_tokens(filename.replace("token_", "").replace(".json", "").upper())
-        cnt = len(tokens) if isinstance(tokens, list) else 0
-        mtime = datetime.fromtimestamp(os.path.getmtime(filename), timezone.utc).isoformat()
-        return {"count": cnt, "updated_at": mtime}
+        with open(filepath, "r") as f:
+            raw = json.load(f)
+        if not isinstance(raw, list):
+            return []
+        return [t for t in raw if isinstance(t, dict) and str(t.get("token") or "").strip()]
     except Exception:
-        return {"count": 0, "updated_at": None}
+        return []
+
+
+def _resolve_and_load() -> tuple[str, list]:
+    for name in ("tokens.json", "token_bd.json", "token_ind.json", "token_br.json"):
+        fp = os.path.join(_BASE_DIR, name)
+        if os.path.exists(fp):
+            toks = _read_valid_tokens(fp)
+            if toks:
+                return name, toks
+    return "tokens.json", []
+
+
+def load_tokens(server_name: str = "BD"):
+    if "active" in _TOKEN_CACHE and _TOKEN_CACHE["active"]:
+        return _TOKEN_CACHE["active"]
+    name, tokens = _resolve_and_load()
+    if tokens:
+        _TOKEN_CACHE["active"] = tokens
+        _TOKEN_CACHE["file"] = name
+        return tokens
+    return None
+
+
+def _token_file_info() -> dict:
+    try:
+        tokens = load_tokens()
+        cnt = len(tokens) if isinstance(tokens, list) else 0
+        filename = _TOKEN_CACHE.get("file", "tokens.json")
+        updated_at = None
+        meta_path = os.path.join(_BASE_DIR, "tokens_meta.json")
+        if os.path.exists(meta_path):
+            with open(meta_path, "r") as mf:
+                updated_at = json.load(mf).get("generated_at")
+        if not updated_at:
+            fp = os.path.join(_BASE_DIR, filename)
+            if os.path.exists(fp):
+                mtime = os.path.getmtime(fp)
+                if mtime > 1600000000:
+                    updated_at = datetime.fromtimestamp(mtime, timezone.utc).isoformat()
+        return {"file": filename, "count": cnt, "updated_at": updated_at}
+    except Exception:
+        return {"file": "tokens.json", "count": 0, "updated_at": None}
 
 
 def encrypt_message(plaintext: bytes):
@@ -172,17 +198,24 @@ def make_request(encrypt, server_name, token):
         return None
 
 
+
+def _fetch_info_multi(encrypted_uid, server_name, tokens, limit=5):
+    for item in tokens[:limit]:
+        tok = item.get("token")
+        if not tok:
+            continue
+        res = make_request(encrypted_uid, server_name, tok)
+        if res is not None:
+            return res
+    return None
+
 @app.route("/", methods=["GET"])
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({
         "status": "ok",
         "service": "SHAWON Vercel Like Engine",
-        "tokens": {
-            "BD": _token_file_info("token_bd.json"),
-            "IND": _token_file_info("token_ind.json"),
-            "BR": _token_file_info("token_br.json"),
-        },
+        "jwt_tokens": _token_file_info(),
         "last_batch": _LAST_BATCH,
     }), 200
 
@@ -203,12 +236,11 @@ def handle_requests():
         tokens = load_tokens(server_name)
         if not tokens:
             raise Exception("Failed to load tokens.")
-        token = tokens[0]["token"]
         encrypted_uid = enc(uid)
         if encrypted_uid is None:
             raise Exception("Encryption of UID failed.")
 
-        before = make_request(encrypted_uid, server_name, token)
+        before = _fetch_info_multi(encrypted_uid, server_name, tokens)
         if before is None:
             raise Exception("Failed to retrieve initial player info.")
         data_before = json.loads(MessageToJson(before))
@@ -223,7 +255,7 @@ def handle_requests():
 
         batch_counts = asyncio.run(send_multiple_requests(uid, server_name, url)) or {}
 
-        after = make_request(encrypted_uid, server_name, token)
+        after = _fetch_info_multi(encrypted_uid, server_name, tokens)
         if after is None:
             raise Exception("Failed to retrieve player info after like requests.")
         data_after = json.loads(MessageToJson(after))
@@ -253,3 +285,4 @@ def handle_requests():
 
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=False)
+```
