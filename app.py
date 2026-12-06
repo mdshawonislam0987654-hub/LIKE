@@ -23,15 +23,15 @@ app = Flask(__name__)
 
 _AES_KEY = b'Yg&tc%DEuh6%Zc^8'
 _AES_IV = b'6oyZDr22E3ychjM%'
-_TOKEN_CACHE: dict[str, list] = {}
+_TOKEN_CACHE = {}
 _HTTP_SESSION = requests.Session()
-_LAST_BATCH: dict = {"at": None, "region": None, "total_tokens": 0, "results": {}}
+_LAST_BATCH = {"at": None, "region": None, "total_tokens": 0, "results": {}}
 
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-def _read_valid_tokens(filepath: str) -> list:
+def _read_valid_tokens(filepath):
     try:
         with open(filepath, "r") as f:
             raw = json.load(f)
@@ -52,7 +52,7 @@ def _resolve_and_load():
     return "tokens.json", []
 
 
-def load_tokens(server_name: str = "BD"):
+def load_tokens(server_name="BD"):
     if "active" in _TOKEN_CACHE and _TOKEN_CACHE["active"]:
         return _TOKEN_CACHE["active"]
     name, tokens = _resolve_and_load()
@@ -63,7 +63,7 @@ def load_tokens(server_name: str = "BD"):
     return None
 
 
-def _token_file_info() -> dict:
+def _token_file_info():
     try:
         tokens = load_tokens()
         cnt = len(tokens) if isinstance(tokens, list) else 0
@@ -84,7 +84,7 @@ def _token_file_info() -> dict:
         return {"file": "tokens.json", "count": 0, "updated_at": None}
 
 
-def encrypt_message(plaintext: bytes):
+def encrypt_message(plaintext):
     try:
         cipher = AES.new(_AES_KEY, AES.MODE_CBC, _AES_IV)
         return binascii.hexlify(cipher.encrypt(pad(plaintext, AES.block_size))).decode("utf-8")
@@ -104,7 +104,7 @@ def create_protobuf_message(user_id, region):
         return None
 
 
-async def send_request(session: aiohttp.ClientSession, edata: bytes, token: str, url: str, semaphore: asyncio.Semaphore):
+async def send_request(session, edata, token, url, semaphore):
     headers = {
         "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 9; ASUS_Z01QD Build/PI)",
         "Connection": "Keep-Alive",
