@@ -1,8 +1,6 @@
 name: 🔄 JWT Token Generator (Bangladesh Time GMT+6)
 
 on:
-  schedule:
-    - cron: '30 20,2,8,14 * * *'  # 🕰️ 2:30 AM, 8:30 AM, 2:30 PM, 8:30 PM BST
   workflow_dispatch:
 
 permissions:
@@ -38,7 +36,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
-          git add . # Ideally: git add path/to/tokens
+          git add .
 
           if ! git diff --cached --quiet; then
             git commit -m "🔄 Update JWT tokens"
